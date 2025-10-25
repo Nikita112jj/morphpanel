@@ -1,0 +1,157 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+if PlayerGui:FindFirstChild("MorphPanel") then
+    PlayerGui.MorphPanel:Destroy()
+end
+
+local gui = Instance.new("ScreenGui", PlayerGui)
+gui.Name = "MorphPanel"
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.ResetOnSpawn = false
+
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.new(0, 300, 0, 400)
+main.Position = UDim2.new(0.5, -150, 0.5, -200)
+main.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+main.BackgroundTransparency = 0.2
+main.BorderSizePixel = 0
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+
+local titleBar = Instance.new("Frame", main)
+titleBar.Size = UDim2.new(1, 0, 0, 40)
+titleBar.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+titleBar.BackgroundTransparency = 0.3
+titleBar.BorderSizePixel = 0
+Instance.new("UICorner", titleBar).CornerRadius = UDim.new(0, 12)
+
+local title = Instance.new("TextLabel", titleBar)
+title.Text = "Morph Panel"
+title.Size = UDim2.new(1, -20, 1, 0)
+title.Position = UDim2.new(0, 10, 0, 0)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.TextColor3 = Color3.fromRGB(90, 160, 255)
+title.TextSize = 18
+title.TextStrokeTransparency = 0.6
+title.TextStrokeColor3 = Color3.fromRGB(10, 20, 40)
+
+local scrollFrame = Instance.new("ScrollingFrame", main)
+scrollFrame.Size = UDim2.new(1, -20, 1, -60)
+scrollFrame.Position = UDim2.new(0, 10, 0, 50)
+scrollFrame.BackgroundTransparency = 1
+scrollFrame.BorderSizePixel = 0
+scrollFrame.ScrollBarThickness = 6
+scrollFrame.ScrollBarImageColor3 = Color3.fromRGB(90, 160, 255)
+scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+
+local UIListLayout = Instance.new("UIListLayout", scrollFrame)
+UIListLayout.Padding = UDim.new(0, 5)
+
+local dragEnabled = true
+local dragging = false
+
+titleBar.InputBegan:Connect(function(input)
+    if dragEnabled and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+        dragging = true
+        local dragStart = input.Position
+        local startPos = main.Position
+        
+        local connection
+        connection = input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+                connection:Disconnect()
+            elseif dragging then
+                local delta = input.Position - dragStart
+                main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+            end
+        end)
+    end
+end)
+
+local morphs = {
+    "Cult", "Devka", "Jacket", "Neighbor", "Rager", 
+    "Rastaman", "Skely", "Skini", "Tonki", "WireFace", "Woman"
+}
+
+local function createMorphButton(parent, morphName)
+    local btn = Instance.new("TextButton", parent)
+    btn.Size = UDim2.new(1, 0, 0, 35)
+    btn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+    btn.BackgroundTransparency = 0.3
+    btn.Text = morphName
+    btn.Font = Enum.Font.GothamSemibold
+    btn.TextSize = 14
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.AutoButtonColor = false
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+    
+    btn.MouseButton1Click:Connect(function()
+        game:GetService("ReplicatedStorage").EventsFolder.SetMorph:FireServer(morphName)
+        
+        TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(90, 150, 255)}):Play()
+        task.wait(0.15)
+        TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(50, 50, 70)}):Play()
+    end)
+    
+    btn.MouseEnter:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(70, 70, 100)}):Play()
+    end)
+    
+    btn.MouseLeave:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(50, 50, 70)}):Play()
+    end)
+    
+    return btn
+end
+
+for i, morphName in ipairs(morphs) do
+    createMorphButton(scrollFrame, morphName)
+end
+
+UIListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    scrollFrame.CanvasSize = UDim2.new(0, 0, 0, UIListLayout.AbsoluteContentSize.Y)
+end)
+
+local hidden = false
+UserInputService.InputBegan:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.RightShift then
+        hidden = not hidden
+        TweenService:Create(main, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            {Position = hidden and UDim2.new(main.Position.X.Scale, main.Position.X.Offset, 1.5, 0) or main.Position}):Play()
+    end
+end)
+
+local adminConnection
+local function setupAdmin()
+    pcall(function()
+        local mainGui = PlayerGui:WaitForChild("MainGui", 10)
+        if not mainGui then return end
+        local admin = mainGui:WaitForChild("Admin", 10)
+        if not admin then return end
+        admin.Visible = true
+        if adminConnection then
+            adminConnection:Disconnect()
+        end
+        adminConnection = admin.MouseButton1Click:Connect(function()
+            local morphPanel = PlayerGui:FindFirstChild("MorphPanel")
+            local nekedGUI = PlayerGui:FindFirstChild("NekedGUI")
+            if morphPanel then
+                morphPanel.Enabled = not morphPanel.Enabled
+            end
+            if nekedGUI then
+                nekedGUI.Enabled = not nekedGUI.Enabled
+            end
+        end)
+    end)
+end
+
+setupAdmin()
+LocalPlayer.CharacterAdded:Connect(setupAdmin)
+
+loadstring(game:HttpGet('https://raw.githubusercontent.com/Nikita112jj/i_am_not_human/refs/heads/main/neked'))()
